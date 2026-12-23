@@ -1,41 +1,109 @@
-name: CD
+# ============================================================
+# CD = ENTREGA CONTÍNUA (delivery) ou IMPLANTAÇÃO CONTÍNUA (deployment)
+# Objetivo: pegar o código já aprovado pelo CI e PUBLICAR.
+# Aqui, o site é publicado no GitHub Pages (hospedagem do GitHub).
+#
+# Pegadinha de prova:
+#   - ENTREGA contínua: fica pronto para produção, mas uma PESSOA
+#     decide quando publicar  <- é o caso deste arquivo
+#   - IMPLANTAÇÃO contínua: vai para produção SOZINHO se tudo passar
+#
+# Antes da primeira execução, ativar no repositório:
+#   Settings > Pages > Source: GitHub Actions
+# ============================================================
 
-# Disparo MANUAL (aba Actions > CD > Run workflow): entrega contínua.
-# Para virar IMPLANTAÇÃO contínua, troque por:
-#   on:
-#     push:
-#       branches: [main]
+# Nome do workflow, como aparece na aba Actions do GitHub
+name: Continuous Delivery
+
+# ON = QUANDO roda.
 on:
+  # Disparo MANUAL: aba Actions > Continuous Delivery > Run workflow.
+  # O clique é a "aprovação humana" da entrega contínua
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+  # Para virar IMPLANTAÇÃO contínua, descomentar as linhas abaixo: todo
+  # push na main (inclusive o merge de um PR) publicaria automaticamente
+  # push:
+  #   branches: [main]
 
+# PERMISSIONS = o que o workflow pode fazer. Além de ler o código (como
+# no CI), este precisa publicar
+permissions:
+  contents: read # ler o código do repositório
+  pages: write # publicar no GitHub Pages
+  id-token: write # gerar um token que prova ao Pages quem está publicando
+
+# CONCURRENCY = evita duas publicações ao mesmo tempo. Quem estiver no
+# mesmo "group" espera a vez
+concurrency:
+  group: pages
+  cancel-in-progress: false # não cancela uma publicação em andamento
+
+# São DOIS jobs: "build" prepara o site e "deploy" publica.
+# Cada job roda em uma máquina virtual DIFERENTE
 jobs:
+  # ---------- JOB 1: preparar o que será publicado ----------
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - uses: actions/configure-pages@v6
-      # Guarda a dist/ como artefato, para o próximo job usar
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
 
+    steps:
+      # 1) Copia o código do repositório para a máquina virtual
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+
+      # 2) Mesma versão do Node usada no CI: publicar com uma versão
+      # diferente da testada poderia trazer surpresas
+      - name: Instalar o Node.js na máquina virtual
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20.x
+
+      # 3) Instala exatamente as versões do package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+
+      # 4) Testa de novo, por segurança: se falhar, nada é publicado
+      - name: Testes
+        run: npm test
+
+      # 5) Gera a pasta dist/, que é o site pronto
+      - name: Build
+        run: npm run build
+
+      # 6) Prepara as configurações do GitHub Pages
+      - name: Configurar o GitHub Pages
+        uses: actions/configure-pages@v6
+
+      # 7) ARTEFATO = arquivo gerado pelo pipeline e guardado pelo GitHub.
+      # É necessário porque esta máquina é descartada no fim do job, e a
+      # dist/ sumiria junto. O job "deploy" usa o artefato guardado
+      - name: Guardar a dist/ como artefato
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist # pasta que será publicada
+
+  # ---------- JOB 2: publicar ----------
   deploy:
-    needs: build # sem "needs", os dois jobs rodariam em paralelo
+    # NEEDS = só começa se o job "build" terminar com sucesso.
+    # Sem isso, os dois rodariam em PARALELO
+    needs: build
     runs-on: ubuntu-latest
+
+    # ENVIRONMENT = o ambiente de destino (ex.: homologação, produção).
+    # Pode ter regras próprias, como exigir a aprovação de alguém
     environment:
       name: github-pages
+      # ${{ }} = expressão: o GitHub troca pelo valor real na execução.
+      # Aqui, pega o link do site gerado pelo passo de id "publicar"
       url: ${{ steps.publicar.outputs.page_url }}
+
+    # Não precisa de checkout nem de Node: o site já está pronto no artefato
     steps:
-      - id: publicar
+      - name: Publicar no GitHub Pages
+        id: publicar # ID = apelido do passo, para outros trechos o citarem
         uses: actions/deploy-pages@v5
+
+# SE O BUILD FALHAR: o "deploy" é pulado e o site que já estava no ar
+# continua como estava.
+#
+# RESUMO: CI verifica o código (no PR) > merge na main > CD publica.

@@ -40,7 +40,7 @@ O CI vermelho só **impede** o merge se você exigir isso em Settings > Rules (o
 ## 3. Fazer o CD
 
 1. Em **Settings > Pages**, em Source, escolha **GitHub Actions**
-2. Em **Actions > CD**, clique em **Run workflow**
+2. Em **Actions > Continuous Delivery**, clique em **Run workflow**
 3. Quando terminar, o link do site aparece no job `deploy`
 
 ## 4. Desafio
