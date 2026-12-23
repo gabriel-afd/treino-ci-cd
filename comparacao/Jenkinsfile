@@ -1,0 +1,22 @@
+// O mesmo CI no Jenkins (pipeline declarativo, em Groovy).
+// Aqui é só para estudo: o GitHub ignora.
+// Requer Node.js instalado no agente.
+pipeline {
+    agent any
+
+    stages {
+        stage('Instalar') {
+            steps { sh 'npm ci' }
+        }
+        stage('Build') {
+            steps { sh 'npm run build' }
+        }
+        stage('Testes') {
+            steps { sh 'npm test' }
+        }
+    }
+
+    post {
+        failure { echo 'O pipeline falhou' }
+    }
+}

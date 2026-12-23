@@ -1,0 +1,22 @@
+# O mesmo CI no GitLab. Lá, este arquivo fica na RAIZ do repositório.
+# Aqui é só para estudo: o GitHub ignora.
+image: node:24
+
+stages: # os estágios rodam em ordem
+  - build
+  - test
+
+build:
+  stage: build
+  script:
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+
+test:
+  stage: test
+  script:
+    - npm ci
+    - npm test

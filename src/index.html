@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treino CI/CD</title>
+</head>
+<body>
+  <h1>Calculadora de nota</h1>
+  <label>Acertos <input id="acertos" type="number" value="48"></label>
+  <label>Total <input id="total" type="number" value="60"></label>
+  <button id="calcular">Calcular</button>
+  <p id="resultado"></p>
+  <script type="module">
+    import { calcularNota } from './nota.js';
+    const campo = (id) => document.getElementById(id);
+    campo('calcular').onclick = () => {
+      try {
+        const nota = calcularNota(Number(campo('acertos').value), Number(campo('total').value));
+        campo('resultado').textContent = `Você acertou ${nota.toFixed(1)}%`;
+      } catch (erro) {
+        campo('resultado').textContent = erro.message;
+      }
+    };
+  </script>
+</body>
+</html>

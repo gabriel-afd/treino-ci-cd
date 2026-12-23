@@ -1,0 +1,80 @@
+# ============================================================
+# CI = INTEGRAÇÃO CONTÍNUA
+# Objetivo: a cada mudança proposta, conferir automaticamente se o
+# projeto ainda "builda" e se os testes passam, ANTES do merge na main.
+#
+# Hierarquia: WORKFLOW (este arquivo) > JOBS > STEPS (passos)
+# O arquivo precisa ficar em .github/workflows/ (extensão .yml ou .yaml)
+#
+# Cuidados com YAML:
+#   - a indentação (com espaços, nunca TAB) define o que está dentro do quê
+#   - depois dos dois-pontos vai um ESPAÇO:  chave: valor
+# ============================================================
+
+# Nome do workflow, como aparece na aba Actions do GitHub
+name: Continuous Integration
+
+# ON = QUANDO roda: o evento (gatilho/trigger) que dispara o workflow.
+# Outros eventos: push, issues, schedule (agendado),
+# workflow_dispatch (botão manual)
+on:
+  # Dispara ao abrir um PR e a cada novo commit enviado para esse PR
+  pull_request:
+    # Só PRs cujo DESTINO é a main (não é a branch de origem)
+    branches: [main]
+
+# PERMISSIONS = o que o workflow pode fazer no repositório.
+# Aqui, só ler o código (princípio do menor privilégio)
+permissions:
+  contents: read
+
+# JOBS = conjuntos de passos. Havendo mais de um job, eles rodam em
+# PARALELO por padrão; para um esperar o outro, usa-se "needs"
+jobs:
+  # Identificador do job (sou eu que escolho)
+  continuous-integration:
+    # RUNS-ON = ONDE roda. O runner é a máquina que executa o job.
+    # Aqui, uma máquina virtual Ubuntu fornecida pelo GitHub: nasce limpa
+    # para este job e é descartada no final
+    runs-on: ubuntu-latest
+
+    # STEPS = O QUE faz. Rodam em SEQUÊNCIA, na mesma máquina.
+    #   uses = usa uma action pronta (feita por outra pessoa/empresa)
+    #   run  = executa um comando no terminal
+    steps:
+      # 1) CHECKOUT: copia o código do repositório para a máquina virtual.
+      # A máquina nasce SEM o meu projeto. Sem este passo, o "npm ci"
+      # falharia, pois não encontraria package.json nem package-lock.json.
+      # É como fazer "git clone" + "git checkout" num computador novo.
+      # actions/checkout = dono/repositório da action; @v7 = versão dela
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+
+      # 2) Prepara o Node.js na versão que eu escolher
+      - name: Instalar o Node.js na máquina virtual
+        uses: actions/setup-node@v7
+        # WITH = parâmetros de entrada da action
+        with:
+          node-version: 20.x # 20.x = qualquer versão da linha 20
+
+      # 3) Instala as dependências do projeto.
+      # "npm ci" (clean install) instala EXATAMENTE as versões do
+      # package-lock.json. O "npm install" pode alterar esse arquivo;
+      # por isso, em pipelines, prefere-se o "npm ci"
+      - name: Instalar dependências
+        run: npm ci
+
+      # 4) Executa o script "build" do package.json (aqui, gera a dist/)
+      - name: Build
+        run: npm run build
+
+      # 5) Executa o script "test" do package.json
+      - name: Testes
+        run: npm test
+
+# SE UM PASSO FALHAR: os seguintes são pulados, o job falha e o workflow
+# aparece com X vermelho no PR.
+# O merge só fica BLOQUEADO se eu exigir este check nas regras da branch
+# (Settings > Rules).
+#
+# ISTO É SÓ CI: nada é publicado. Publicar é o CD (veja o cd.yml).
